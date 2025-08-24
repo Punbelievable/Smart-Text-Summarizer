@@ -36,11 +36,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     } elseif ($httpCode !== 200) {
         echo "<div class='error'>HTTP Error: $httpCode</div>";
     } else {
-        // Handle both streaming and non-streaming responses
-        $lines = explode("\n", trim($response));
+        // Handle Ollama's streaming response format
         $completeResponse = "";
+        $lines = explode("\n", trim($response));
         
+        // Parse each line as JSON (streaming format)
         foreach ($lines as $line) {
+            $line = trim($line);
             if (!empty($line)) {
                 $json = json_decode($line, true);
                 if ($json && isset($json['response'])) {
@@ -49,7 +51,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             }
         }
         
-        // If no streaming response found, try parsing as single JSON
+        // If streaming parsing didn't work, try single JSON
         if (empty($completeResponse)) {
             $json = json_decode($response, true);
             if ($json && isset($json['response'])) {
@@ -57,57 +59,42 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             }
         }
 
+        // Display results
         if (!empty($completeResponse)) {
-            displayPlaylist($mood, $completeResponse);
+            echo "<h2>🎵 Playlist for mood: " . strtoupper($mood) . "</h2>";
+            
+            // Clean up the response and extract songs
+            $lines = explode("\n", trim($completeResponse));
+            $songs = [];
+            
+            foreach ($lines as $line) {
+                $line = trim($line);
+                if (!empty($line)) {
+                    // Remove leading numbers and clean up
+                    $cleanLine = preg_replace('/^\d+[\.\-\s]*/', '', $line);
+                    if (!empty($cleanLine)) {
+                        $songs[] = $cleanLine;
+                    }
+                }
+            }
+            
+            if (!empty($songs)) {
+                echo "<ol>";
+                foreach ($songs as $song) {
+                    echo "<li>" . htmlspecialchars($song) . "</li>";
+                }
+                echo "</ol>";
+            } else {
+                echo "<p>No songs found. Raw response:</p>";
+                echo "<pre>" . htmlspecialchars($completeResponse) . "</pre>";
+            }
         } else {
-            echo "<div class='error'>No valid response received from the AI model.</div>";
+            echo "<p style='color:red;'>No valid response received.</p>";
+            echo "<p>Debug - Raw response:</p>";
+            echo "<pre>" . htmlspecialchars($response) . "</pre>";
         }
     }
 
     curl_close($ch);
-}
-
-function displayPlaylist($mood, $responseText) {
-    echo "<div class='playlist-container'>";
-    echo "<h2 class='playlist-title'>🎵 Playlist for mood: <span class='mood'>" . strtoupper($mood) . "</span></h2>";
-    
-    // Clean and parse the response
-    $lines = explode("\n", trim($responseText));
-    $songs = [];
-    
-    foreach ($lines as $line) {
-        $line = trim($line);
-        if (!empty($line)) {
-            // Remove any leading numbers and dots/dashes
-            $cleanLine = preg_replace('/^\d+[\.\-\s]*/', '', $line);
-            if (!empty($cleanLine) && strpos($cleanLine, '-') !== false) {
-                $songs[] = $cleanLine;
-            }
-        }
-    }
-    
-    if (!empty($songs)) {
-        echo "<ol class='song-list'>";
-        foreach ($songs as $index => $song) {
-            // Split song and artist
-            $parts = explode(' - ', $song, 2);
-            if (count($parts) == 2) {
-                $songTitle = trim($parts[0]);
-                $artist = trim($parts[1]);
-                echo "<li class='song-item'>";
-                echo "<span class='song-title'>$songTitle</span>";
-                echo "<span class='artist'>$artist</span>";
-                echo "</li>";
-            } else {
-                echo "<li class='song-item'>" . htmlspecialchars($song) . "</li>";
-            }
-        }
-        echo "</ol>";
-    } else {
-        echo "<div class='no-songs'>No songs found in the response. Raw response:</div>";
-        echo "<pre class='debug'>" . htmlspecialchars($responseText) . "</pre>";
-    }
-    
-    echo "</div>";
 }
 ?>
