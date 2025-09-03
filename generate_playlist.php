@@ -39,7 +39,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         // Handle Ollama's streaming response format
         $completeResponse = "";
         $lines = explode("\n", trim($response));
-        
+
         // Parse each line as JSON (streaming format)
         foreach ($lines as $line) {
             $line = trim($line);
@@ -50,7 +50,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 }
             }
         }
-        
+
         // If streaming parsing didn't work, try single JSON
         if (empty($completeResponse)) {
             $json = json_decode($response, true);
@@ -62,11 +62,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         // Display results
         if (!empty($completeResponse)) {
             echo "<h2>🎵 Playlist for mood: " . strtoupper($mood) . "</h2>";
-            
+
             // Clean up the response and extract songs
             $lines = explode("\n", trim($completeResponse));
             $songs = [];
-            
+
             foreach ($lines as $line) {
                 $line = trim($line);
                 if (!empty($line)) {
@@ -77,11 +77,23 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     }
                 }
             }
-            
+
             if (!empty($songs)) {
                 echo "<ol>";
                 foreach ($songs as $song) {
-                    echo "<li>" . htmlspecialchars($song) . "</li>";
+                    $safeSong = htmlspecialchars($song);
+
+                    echo "<li>$safeSong<br>";
+
+                    // Spotify search link
+                    echo "<a target='_blank' href='https://open.spotify.com/search/"
+                        . urlencode($song) . "'>🎧 Listen on Spotify</a>";
+
+                    // YouTube search link
+                    echo " | <a target='_blank' href='https://www.youtube.com/results?search_query="
+                        . urlencode($song) . "'>▶ Watch on YouTube</a>";
+
+                    echo "</li>";
                 }
                 echo "</ol>";
             } else {
